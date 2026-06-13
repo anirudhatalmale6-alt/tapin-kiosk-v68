@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TapIn Kiosk</string>
+    <string name="tap_prompt">Tap your NFC card</string>
+    <string name="checked_in">CHECKED IN</string>
+    <string name="checked_out">CHECKED OUT</string>
+    <string name="admin_title">Admin Settings</string>
+    <string name="enter_passcode">Enter Passcode</string>
+    <string name="wrong_passcode">Wrong passcode</string>
+    <string name="employees">Employees</string>
+    <string name="attendance_log">Attendance Log</string>
+    <string name="no_employees">No employees registered yet. Tap an NFC card to register.</string>
+    <string name="welcome_default">Welcome!</string>
+    <string name="server_url_default">https://skylarkmedia.se/tapin/api</string>
+    <string name="api_key_default">nfc-jktv-api-2024</string>
+</resources>

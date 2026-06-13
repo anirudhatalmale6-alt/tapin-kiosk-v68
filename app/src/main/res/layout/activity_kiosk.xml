@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_primary">
+
+    <!-- Main kiosk screen -->
+    <LinearLayout
+        android:id="@+id/mainScreen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:padding="32dp">
+
+        <!-- Company branding area -->
+        <TextView
+            android:id="@+id/companyName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="TapIn"
+            android:textColor="@color/accent"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-medium"
+            android:layout_marginTop="20dp" />
+
+        <!-- Clock -->
+        <TextView
+            android:id="@+id/clockDisplay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/white"
+            android:textSize="64sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-thin"
+            android:layout_marginTop="16dp" />
+
+        <TextView
+            android:id="@+id/dateDisplay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="16sp"
+            android:layout_marginTop="4dp" />
+
+        <!-- Center area: Logo or NFC icon -->
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:id="@+id/companyLogo"
+            android:layout_width="320dp"
+            android:layout_height="320dp"
+            android:scaleType="fitCenter"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/nfcIcon"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
+            android:src="@drawable/ic_nfc"
+            android:contentDescription="NFC"
+            android:layout_gravity="center" />
+
+        <TextView
+            android:id="@+id/tapPrompt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/tap_prompt"
+            android:textColor="@color/text_secondary"
+            android:textSize="20sp"
+            android:layout_marginTop="16dp" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="14sp"
+            android:textColor="@color/text_muted"
+            android:layout_marginTop="8dp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <!-- Check-in/out feedback overlay -->
+    <LinearLayout
+        android:id="@+id/feedbackOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="40dp"
+        android:visibility="gone"
+        android:background="@color/bg_primary">
+
+        <!-- Welcome message -->
+        <TextView
+            android:id="@+id/feedbackWelcome"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Welcome!"
+            android:textColor="@color/accent"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <!-- Employee photo (circular) -->
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/feedbackPhoto"
+            android:layout_width="110dp"
+            android:layout_height="110dp"
+            android:scaleType="centerCrop"
+            android:layout_marginTop="16dp"
+            android:visibility="gone"
+            app:shapeAppearanceOverlay="@style/CircleImageStyle"
+            app:strokeWidth="3dp"
+            app:strokeColor="@color/accent" />
+
+        <!-- Status icon (shown when no photo) -->
+        <ImageView
+            android:id="@+id/feedbackIcon"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:src="@drawable/ic_check"
+            android:contentDescription="Status"
+            android:layout_marginTop="16dp" />
+
+        <!-- Status text -->
+        <TextView
+            android:id="@+id/feedbackStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="32sp"
+            android:textStyle="bold"
+            android:layout_marginTop="12dp" />
+
+        <!-- Employee name -->
+        <TextView
+            android:id="@+id/feedbackName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/white"
+            android:textSize="26sp"
+            android:layout_marginTop="8dp" />
+
+        <!-- Department -->
+        <TextView
+            android:id="@+id/feedbackDept"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/text_secondary"
+            android:textSize="16sp"
+            android:layout_marginTop="4dp"
+            android:visibility="gone" />
+
+        <!-- Time -->
+        <TextView
+            android:id="@+id/feedbackTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/text_secondary"
+            android:textSize="18sp"
+            android:layout_marginTop="8dp" />
+
+        <!-- Birthday message -->
+        <TextView
+            android:id="@+id/feedbackBirthday"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/birthday"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:layout_marginTop="16dp"
+            android:visibility="gone" />
+
+        <!-- Schedule warning -->
+        <TextView
+            android:id="@+id/feedbackWarning"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="16sp"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:visibility="gone" />
+
+        <!-- Card ID (small) -->
+        <TextView
+            android:id="@+id/feedbackCardId"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/text_muted"
+            android:textSize="11sp"
+            android:layout_marginTop="20dp" />
+    </LinearLayout>
+
+    <!-- Passcode dialog overlay -->
+    <LinearLayout
+        android:id="@+id/passcodeOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="48dp"
+        android:background="@color/bg_primary"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/enter_passcode"
+            android:textColor="@color/white"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/passcodeInput"
+            android:layout_width="200dp"
+            android:layout_height="wrap_content"
+            android:inputType="numberPassword"
+            android:textColor="@color/white"
+            android:textSize="32sp"
+            android:gravity="center"
+            android:background="@color/bg_surface"
+            android:padding="16dp"
+            android:layout_marginTop="24dp"
+            android:maxLength="6"
+            android:textColorHint="@color/text_muted"
+            android:hint="****" />
+
+        <TextView
+            android:id="@+id/passcodeError"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/error"
+            android:textSize="14sp"
+            android:layout_marginTop="8dp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="24dp">
+
+            <Button
+                android:id="@+id/passcodeCancelBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cancel"
+                android:backgroundTint="@color/bg_surface"
+                android:textColor="@color/text_secondary"
+                android:layout_marginEnd="16dp" />
+
+            <Button
+                android:id="@+id/passcodeSubmitBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Unlock"
+                android:backgroundTint="@color/accent" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
