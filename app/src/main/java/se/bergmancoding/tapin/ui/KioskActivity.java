@@ -27,8 +27,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.net.Uri;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.KeyEvent;
@@ -81,6 +83,7 @@ public class KioskActivity extends AppCompatActivity {
     private static final String PREF_SOUND_ENABLED = "sound_enabled";
     private static final String PREF_SOUND_START = "sound_start_hour";
     private static final String PREF_SOUND_END = "sound_end_hour";
+    private static final String PREF_CAMERA_ENABLED = "camera_enabled";
     private static final long FEEDBACK_DURATION = 5000;
     private static final long SYNC_INTERVAL = 15 * 60 * 1000;
 
@@ -113,6 +116,10 @@ public class KioskActivity extends AppCompatActivity {
     private TextView passcodeError;
     private TextView clockDisplay;
     private TextView dateDisplayView;
+    private Button btnToggleCamera;
+    private Button btnToggleSound;
+    private boolean cameraEnabled = true;
+    private boolean soundEnabled = true;
     private boolean cameraPermissionGranted = false;
 
     private final Runnable clockRunnable = new Runnable() {
@@ -182,6 +189,24 @@ public class KioskActivity extends AppCompatActivity {
         if (getIntent() != null) {
             handleIntent(getIntent());
         }
+
+        // Start foreground service to keep NFC alive
+        Intent serviceIntent = new Intent(this, NfcKeepAliveService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent);
+        } else {
+            startService(serviceIntent);
+        }
+
+        // Request battery optimization exemption
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                Intent batteryIntent = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                batteryIntent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(batteryIntent);
+            }
+        } catch (Exception ignored) {}
     }
 
     private void initViews() {
@@ -226,6 +251,37 @@ public class KioskActivity extends AppCompatActivity {
             }
             return false;
         });
+
+        // Camera/Sound toggle buttons
+        btnToggleCamera = findViewById(R.id.btnToggleCamera);
+        btnToggleSound = findViewById(R.id.btnToggleSound);
+
+        SharedPreferences togglePrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        cameraEnabled = togglePrefs.getBoolean(PREF_CAMERA_ENABLED, true);
+        soundEnabled = togglePrefs.getBoolean(PREF_SOUND_ENABLED, true);
+        updateToggleButtons();
+
+        btnToggleCamera.setOnClickListener(v -> {
+            cameraEnabled = !cameraEnabled;
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(PREF_CAMERA_ENABLED, cameraEnabled).apply();
+            updateToggleButtons();
+        });
+        btnToggleSound.setOnClickListener(v -> {
+            soundEnabled = !soundEnabled;
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(PREF_SOUND_ENABLED, soundEnabled).apply();
+            updateToggleButtons();
+        });
+    }
+
+    private void updateToggleButtons() {
+        if (btnToggleCamera != null) {
+            btnToggleCamera.setText(cameraEnabled ? "📷" : "❌📷");
+            btnToggleCamera.setAlpha(cameraEnabled ? 1.0f : 0.4f);
+        }
+        if (btnToggleSound != null) {
+            btnToggleSound.setText(soundEnabled ? "🔊" : "🔇");
+            btnToggleSound.setAlpha(soundEnabled ? 1.0f : 0.4f);
+        }
     }
 
     private void setupNfc() {
@@ -466,19 +522,29 @@ public class KioskActivity extends AppCompatActivity {
 
     interface PhotoCallback { void onResult(byte[] photoBytes); }
 
+    private boolean cameraInUse = false;
+
     private void capturePhoto(PhotoCallback callback) {
-        if (!cameraPermissionGranted) { callback.onResult(null); return; }
+        if (!cameraPermissionGranted || !cameraEnabled || cameraInUse) { callback.onResult(null); return; }
+        cameraInUse = true;
         try {
             CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
             String frontId = null;
+            int sensorOrientation = 0;
             for (String id : cm.getCameraIdList()) {
                 CameraCharacteristics chars = cm.getCameraCharacteristics(id);
                 Integer facing = chars.get(CameraCharacteristics.LENS_FACING);
-                if (facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT) { frontId = id; break; }
+                if (facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT) {
+                    frontId = id;
+                    Integer orient = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
+                    sensorOrientation = orient != null ? orient : 0;
+                    break;
+                }
             }
-            if (frontId == null) { callback.onResult(null); return; }
+            if (frontId == null) { cameraInUse = false; callback.onResult(null); return; }
 
-            ImageReader reader = ImageReader.newInstance(640, 480, ImageFormat.JPEG, 1);
+            final int rotation = sensorOrientation;
+            ImageReader reader = ImageReader.newInstance(640, 480, ImageFormat.JPEG, 2);
             reader.setOnImageAvailableListener(r -> {
                 try {
                     Image image = r.acquireLatestImage();
@@ -487,41 +553,58 @@ public class KioskActivity extends AppCompatActivity {
                         byte[] bytes = new byte[buffer.remaining()];
                         buffer.get(bytes);
                         image.close();
-                        callback.onResult(bytes);
+                        byte[] rotated = rotateJpeg(bytes, rotation);
+                        callback.onResult(rotated);
                     } else { callback.onResult(null); }
                 } catch (Exception e) { callback.onResult(null); }
-                r.close();
+                try { r.close(); } catch (Exception ignored) {}
             }, handler);
 
             if (ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                callback.onResult(null); return;
+                cameraInUse = false; callback.onResult(null); return;
             }
             String cameraId = frontId;
             cm.openCamera(cameraId, new CameraDevice.StateCallback() {
                 @Override public void onOpened(@NonNull CameraDevice camera) {
                     try {
-                        CaptureRequest.Builder captureBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
-                        captureBuilder.addTarget(reader.getSurface());
-                        captureBuilder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+                        CaptureRequest.Builder previewBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                        previewBuilder.addTarget(reader.getSurface());
+                        previewBuilder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+                        previewBuilder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+                        previewBuilder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+
                         camera.createCaptureSession(Collections.singletonList(reader.getSurface()),
                             new CameraCaptureSession.StateCallback() {
                                 @Override public void onConfigured(@NonNull CameraCaptureSession session) {
                                     try {
-                                        session.capture(captureBuilder.build(), new CameraCaptureSession.CaptureCallback() {
-                                            @Override public void onCaptureCompleted(@NonNull CameraCaptureSession s, @NonNull CaptureRequest req, @NonNull android.hardware.camera2.TotalCaptureResult result) {
-                                                camera.close();
-                                            }
-                                        }, handler);
-                                    } catch (Exception e) { camera.close(); callback.onResult(null); }
+                                        // Start preview to let auto-exposure warm up
+                                        session.setRepeatingRequest(previewBuilder.build(), null, handler);
+                                        // After 800ms warmup, take the actual still capture
+                                        handler.postDelayed(() -> {
+                                            try {
+                                                session.stopRepeating();
+                                                CaptureRequest.Builder stillBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
+                                                stillBuilder.addTarget(reader.getSurface());
+                                                stillBuilder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+                                                stillBuilder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+                                                session.capture(stillBuilder.build(), new CameraCaptureSession.CaptureCallback() {
+                                                    @Override public void onCaptureCompleted(@NonNull CameraCaptureSession s, @NonNull CaptureRequest req, @NonNull android.hardware.camera2.TotalCaptureResult result) {
+                                                        camera.close();
+                                                        cameraInUse = false;
+                                                    }
+                                                }, handler);
+                                            } catch (Exception e) { camera.close(); cameraInUse = false; callback.onResult(null); }
+                                        }, 800);
+                                    } catch (Exception e) { camera.close(); cameraInUse = false; callback.onResult(null); }
                                 }
-                                @Override public void onConfigureFailed(@NonNull CameraCaptureSession session) { camera.close(); callback.onResult(null); }
+                                @Override public void onConfigureFailed(@NonNull CameraCaptureSession session) { camera.close(); cameraInUse = false; callback.onResult(null); }
                             }, handler);
-                    } catch (Exception e) { camera.close(); callback.onResult(null); }
+                    } catch (Exception e) { camera.close(); cameraInUse = false; callback.onResult(null); }
                 }
-                @Override public void onDisconnected(@NonNull CameraDevice camera) { camera.close(); callback.onResult(null); }
-                @Override public void onError(@NonNull CameraDevice camera, int error) { camera.close(); callback.onResult(null); }
+                @Override public void onDisconnected(@NonNull CameraDevice camera) { camera.close(); cameraInUse = false; callback.onResult(null); }
+                @Override public void onError(@NonNull CameraDevice camera, int error) { camera.close(); cameraInUse = false; callback.onResult(null); }
             }, handler);
-        } catch (Exception e) { callback.onResult(null); }
+        } catch (Exception e) { cameraInUse = false; callback.onResult(null); }
     }
 
     @Override
@@ -858,6 +941,7 @@ public class KioskActivity extends AppCompatActivity {
         feedbackOverlay.setVisibility(View.GONE);
         mainScreen.setVisibility(View.VISIBLE);
         hideSystemUI();
+        startClockUpdater();
     }
 
     private void showPasscodeDialog() {
@@ -914,10 +998,34 @@ public class KioskActivity extends AppCompatActivity {
         }
     }
 
+    private byte[] rotateJpeg(byte[] jpegData, int sensorRotation) {
+        try {
+            Bitmap bm = BitmapFactory.decodeByteArray(jpegData, 0, jpegData.length);
+            if (bm == null) return jpegData;
+            int w = bm.getWidth();
+            int h = bm.getHeight();
+            Matrix matrix = new Matrix();
+            // If landscape (width > height), rotate to portrait
+            if (w > h) {
+                matrix.postRotate(90);
+            } else if (sensorRotation != 0) {
+                matrix.postRotate(sensorRotation);
+            }
+            Bitmap rotated = Bitmap.createBitmap(bm, 0, 0, w, h, matrix, true);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            rotated.compress(Bitmap.CompressFormat.JPEG, 85, baos);
+            bm.recycle();
+            rotated.recycle();
+            return baos.toByteArray();
+        } catch (Exception e) {
+            return jpegData;
+        }
+    }
+
     private void playTapSound() {
+        if (!soundEnabled) return;
         try {
             SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-            if (!prefs.getBoolean(PREF_SOUND_ENABLED, true)) return;
 
             int startHour = prefs.getInt(PREF_SOUND_START, 8);
             int endHour = prefs.getInt(PREF_SOUND_END, 16);
